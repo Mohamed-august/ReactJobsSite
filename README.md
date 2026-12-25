@@ -1,36 +1,42 @@
-# React_Project
+# React Jobs (Next.js + SQLite)
 
-After completing the React Crash course, I've gained valuable insights that have significantly enhanced my React development skills. Here's a brief overview of what I learned:
+A full-stack job listing web application built with **Next.js (App Router)**, **React**, **Tailwind CSS**, and **SQLite** (`node:sqlite`).
 
-Core Concepts Mastered
+## Features
 
-Components: Understanding the building blocks of React applications, enabling modular and reusable code.
+- **Frontend (Next.js App Router):**
+  - Home page displaying recent job listings
+  - Full jobs directory (`/jobs`)
+  - Individual job detail view (`/jobs/[id]`)
+  - Add (`/add-job`) and edit (`/edit-job/[id]`) job forms with validation and toast notifications
+- **Backend (Next.js Route Handlers):**
+  - `GET /api/jobs` — List all jobs (supports `?limit=N`)
+  - `POST /api/jobs` — Create a new job
+  - `GET /api/jobs/[id]` — Fetch a single job
+  - `PUT /api/jobs/[id]` — Update an existing job
+  - `DELETE /api/jobs/[id]` — Delete a job
+- **Database (SQLite):**
+  - Persists jobs in `data/jobs.db` using Node's built-in `node:sqlite` (`DatabaseSync`)
+  - Automatically creates the `jobs` table and seeds initial data from `public/jobs.json` on first run
 
-JSX: Leveraging JavaScript XML syntax to write HTML structures within JavaScript code seamlessly.
+## Getting Started
 
-Props & State: Managing data flow and component state to create dynamic and interactive user interfaces.
+### Prerequisites
 
-Event Handling: Implementing user interactions effectively to enhance user experience.
+- **Node.js 24+** (required for built-in `node:sqlite`)
 
-Advanced Techniques Explored
+### Run Locally
 
-Data Fetching: Integrating APIs to retrieve and display data, making applications more dynamic and data-driven.
+```bash
+npm install
+npm run dev
+```
 
-Component Lifecycle: Understanding the lifecycle methods to manage side effects and optimize performance.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-Hooks: Utilizing useState and usEffect hooks to manage state and side effects in functional components.
-  Practical Application
+### Production Build
 
-By building a job listing frontend, I applied these concepts to create a functional and user-friendly interface, reinforcing my understanding through hands-on experience.
-
----
-
-Reflection
-
-This course has been instrumental in solidifying my React foundation and has equipped me with the tools to build more complex and efficient applications.
-
----
-
-📌 Looking Ahead
-
-I'm excited to continue exploring React's ecosystem, including state management libraries like Redux and routing with React Router, to further enhance my development skills.
+```bash
+npm run build
+npm run start
+```

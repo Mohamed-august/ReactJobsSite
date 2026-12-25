@@ -10,7 +10,14 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+.next
+out
 *.local
+
+# SQLite database files
+data/*.db
+data/*.db-wal
+data/*.db-shm
 
 # Editor directories and files
 .vscode/*
