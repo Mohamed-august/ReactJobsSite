@@ -22,7 +22,7 @@ function validateJobPayload(body) {
 export async function GET(_request, { params }) {
   try {
     const { id } = await params;
-    const job = getJobById(id);
+    const job = await getJobById(id);
     if (!job) {
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }
@@ -42,7 +42,7 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
-    const updated = updateJob(id, body);
+    const updated = await updateJob(id, body);
     if (!updated) {
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }
@@ -56,7 +56,7 @@ export async function PUT(request, { params }) {
 export async function DELETE(_request, { params }) {
   try {
     const { id } = await params;
-    const deleted = deleteJob(id);
+    const deleted = await deleteJob(id);
     if (!deleted) {
       return NextResponse.json({ error: 'Job not found' }, { status: 404 });
     }

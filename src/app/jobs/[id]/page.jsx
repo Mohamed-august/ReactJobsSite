@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function JobPage({ params }) {
   const { id } = await params;
-  const job = getJobById(id);
+  const job = await getJobById(id);
 
   if (!job) {
     notFound();

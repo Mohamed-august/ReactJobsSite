@@ -3,8 +3,8 @@ import { getAllJobs } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-export default function JobsPage() {
-  const jobs = getAllJobs();
+export default async function JobsPage() {
+  const jobs = await getAllJobs();
 
   return (
     <section className="bg-blue-50 px-4 py-10 min-h-screen">

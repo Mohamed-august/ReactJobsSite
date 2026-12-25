@@ -1,18 +1,30 @@
-import { DatabaseSync } from 'node:sqlite';
+import { createClient } from '@libsql/client';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
-const DB_PATH = path.join(DATA_DIR, 'jobs.db');
+const LOCAL_DB_URL = 'file:data/jobs.db';
 const SEED_PATH = path.join(process.cwd(), 'public', 'jobs.json');
 
-function initDatabase() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+function getClient() {
+  if (!globalThis.__reactJobsTursoClient) {
+    const url = process.env.TURSO_DATABASE_URL || LOCAL_DB_URL;
+    if (url.startsWith('file:')) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
 
-  const db = new DatabaseSync(DB_PATH);
-  db.exec('PRAGMA journal_mode = WAL;');
+    globalThis.__reactJobsTursoClient = createClient({
+      url,
+      authToken: process.env.TURSO_AUTH_TOKEN,
+    });
+  }
+  return globalThis.__reactJobsTursoClient;
+}
 
-  db.exec(`
+async function initDatabase() {
+  const db = getClient();
+
+  await db.execute(`
     CREATE TABLE IF NOT EXISTS jobs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
@@ -28,49 +40,54 @@ function initDatabase() {
     )
   `);
 
-  const countRow = db.prepare('SELECT COUNT(*) as count FROM jobs').get();
-  if (countRow && countRow.count === 0 && fs.existsSync(SEED_PATH)) {
+  const countResult = await db.execute('SELECT COUNT(*) as count FROM jobs');
+  const count = Number(countResult.rows[0]?.count ?? 0);
+
+  if (count === 0 && fs.existsSync(SEED_PATH)) {
     const raw = fs.readFileSync(SEED_PATH, 'utf-8');
     const parsed = JSON.parse(raw);
     const seedJobs = Array.isArray(parsed.jobs) ? parsed.jobs : [];
 
-    const insert = db.prepare(`
-      INSERT INTO jobs (
-        title,
-        type,
-        description,
-        location,
-        salary,
-        company_name,
-        company_description,
-        company_contact_email,
-        company_contact_phone
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
     for (const job of seedJobs) {
-      insert.run(
-        job.title || '',
-        job.type || 'Full-Time',
-        job.description || '',
-        job.location || '',
-        job.salary || '',
-        job.company?.name || '',
-        job.company?.description || '',
-        job.company?.contactEmail || '',
-        job.company?.contactPhone || ''
-      );
+      await db.execute({
+        sql: `
+          INSERT INTO jobs (
+            title,
+            type,
+            description,
+            location,
+            salary,
+            company_name,
+            company_description,
+            company_contact_email,
+            company_contact_phone
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+        args: [
+          job.title || '',
+          job.type || 'Full-Time',
+          job.description || '',
+          job.location || '',
+          job.salary || '',
+          job.company?.name || '',
+          job.company?.description || '',
+          job.company?.contactEmail || '',
+          job.company?.contactPhone || '',
+        ],
+      });
     }
   }
-
-  return db;
 }
 
-export function getDb() {
-  if (!globalThis.__reactJobsDb) {
-    globalThis.__reactJobsDb = initDatabase();
+async function getDb() {
+  if (!globalThis.__reactJobsInitPromise) {
+    globalThis.__reactJobsInitPromise = initDatabase().catch((err) => {
+      globalThis.__reactJobsInitPromise = null;
+      throw err;
+    });
   }
-  return globalThis.__reactJobsDb;
+  await globalThis.__reactJobsInitPromise;
+  return getClient();
 }
 
 function mapRowToJob(row) {
@@ -92,30 +109,36 @@ function mapRowToJob(row) {
   };
 }
 
-export function getAllJobs(limit) {
-  const db = getDb();
+export async function getAllJobs(limit) {
+  const db = await getDb();
   if (typeof limit === 'number' && limit > 0) {
-    const rows = db.prepare('SELECT * FROM jobs ORDER BY id DESC LIMIT ?').all(limit);
-    return rows.map(mapRowToJob);
+    const result = await db.execute({
+      sql: 'SELECT * FROM jobs ORDER BY id DESC LIMIT ?',
+      args: [limit],
+    });
+    return result.rows.map(mapRowToJob);
   }
-  const rows = db.prepare('SELECT * FROM jobs ORDER BY id DESC').all();
-  return rows.map(mapRowToJob);
+  const result = await db.execute('SELECT * FROM jobs ORDER BY id DESC');
+  return result.rows.map(mapRowToJob);
 }
 
-export function getJobById(id) {
+export async function getJobById(id) {
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId <= 0) {
     return null;
   }
-  const db = getDb();
-  const row = db.prepare('SELECT * FROM jobs WHERE id = ?').get(numericId);
-  return mapRowToJob(row);
+  const db = await getDb();
+  const result = await db.execute({
+    sql: 'SELECT * FROM jobs WHERE id = ?',
+    args: [numericId],
+  });
+  return mapRowToJob(result.rows[0]);
 }
 
-export function createJob(job) {
-  const db = getDb();
-  const result = db
-    .prepare(`
+export async function createJob(job) {
+  const db = await getDb();
+  const result = await db.execute({
+    sql: `
       INSERT INTO jobs (
         title,
         type,
@@ -127,8 +150,8 @@ export function createJob(job) {
         company_contact_email,
         company_contact_phone
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `)
-    .run(
+    `,
+    args: [
       job.title.trim(),
       job.type.trim(),
       (job.description || '').trim(),
@@ -137,20 +160,21 @@ export function createJob(job) {
       job.company.name.trim(),
       (job.company.description || '').trim(),
       job.company.contactEmail.trim(),
-      (job.company.contactPhone || '').trim()
-    );
+      (job.company.contactPhone || '').trim(),
+    ],
+  });
 
-  return getJobById(result.lastInsertRowid);
+  return getJobById(Number(result.lastInsertRowid));
 }
 
-export function updateJob(id, job) {
+export async function updateJob(id, job) {
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId <= 0) {
     return null;
   }
-  const db = getDb();
-  const result = db
-    .prepare(`
+  const db = await getDb();
+  const result = await db.execute({
+    sql: `
       UPDATE jobs
       SET
         title = ?,
@@ -163,8 +187,8 @@ export function updateJob(id, job) {
         company_contact_email = ?,
         company_contact_phone = ?
       WHERE id = ?
-    `)
-    .run(
+    `,
+    args: [
       job.title.trim(),
       job.type.trim(),
       (job.description || '').trim(),
@@ -174,21 +198,25 @@ export function updateJob(id, job) {
       (job.company.description || '').trim(),
       job.company.contactEmail.trim(),
       (job.company.contactPhone || '').trim(),
-      numericId
-    );
+      numericId,
+    ],
+  });
 
-  if (result.changes === 0) {
+  if (result.rowsAffected === 0) {
     return null;
   }
   return getJobById(numericId);
 }
 
-export function deleteJob(id) {
+export async function deleteJob(id) {
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId <= 0) {
     return false;
   }
-  const db = getDb();
-  const result = db.prepare('DELETE FROM jobs WHERE id = ?').run(numericId);
-  return result.changes > 0;
+  const db = await getDb();
+  const result = await db.execute({
+    sql: 'DELETE FROM jobs WHERE id = ?',
+    args: [numericId],
+  });
+  return result.rowsAffected > 0;
 }

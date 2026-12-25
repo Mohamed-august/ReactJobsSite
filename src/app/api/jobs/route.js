@@ -24,7 +24,7 @@ export async function GET(request) {
     const { searchParams } = new URL(request.url);
     const limitParam = searchParams.get('limit');
     const limit = limitParam ? parseInt(limitParam, 10) : undefined;
-    const jobs = getAllJobs(Number.isFinite(limit) && limit > 0 ? limit : undefined);
+    const jobs = await getAllJobs(Number.isFinite(limit) && limit > 0 ? limit : undefined);
     return NextResponse.json(jobs);
   } catch (error) {
     console.error('GET /api/jobs error:', error);
@@ -40,7 +40,7 @@ export async function POST(request) {
       return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
-    const created = createJob(body);
+    const created = await createJob(body);
     return NextResponse.json(created, { status: 201 });
   } catch (error) {
     console.error('POST /api/jobs error:', error);

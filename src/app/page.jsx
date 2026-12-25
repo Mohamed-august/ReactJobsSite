@@ -6,8 +6,8 @@ import { getAllJobs } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
-  const jobs = getAllJobs(3);
+export default async function HomePage() {
+  const jobs = await getAllJobs(3);
 
   return (
     <>
